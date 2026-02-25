@@ -3,16 +3,63 @@
 from tkinter import *
 from PIL import ImageTk, Image
 from tkinter import messagebox
+import base64
+
+def encode(key, clear):
+    enc = []
+    for i in range(len(clear)):
+        key_c = key[i % len(key)]
+        enc_c = chr((ord(clear[i]) + ord(key_c)) % 256)
+        enc.append(enc_c)
+    return base64.urlsafe_b64encode("".join(enc).encode()).decode()
+
+def decode(key, enc):
+    dec = []
+    enc = base64.urlsafe_b64decode(enc).decode()
+    for i in range(len(enc)):
+        key_c = key[i % len(key)]
+        dec_c = chr((256 + ord(enc[i]) - ord(key_c)) % 256)
+        dec.append(dec_c)
+    return "".join(dec)
+
+
 
 def save_and_encrypt():
-    file_name = file_entry.get()
+    file_name = file_entry.get().strip()
     secret_note = secret_text.get(1.0, END).strip()
-    master_key = master_entry.get()
+    master_key = master_entry.get().strip()
 
-    if len(file_name) == 0 or len(secret_note) == 0 or len(master_key) == 0:
-        messagebox.showerror(title="Missing Info", message="Please enter all required information.")
+    if not file_name or not secret_note or not master_key:
+        messagebox.showerror("Error", "Please fill all required fields")
     else:
-        messagebox.showinfo(title="Congratulations", message="Your information has been saved")
+        encrypted_message = encode(master_key, secret_note)
+
+        try:
+            with open("my_secrets.txt", "a") as data_file:
+                data_file.write(f"\nTitle: {file_name}\nSecret: {encrypted_message}\n")
+
+                file_entry.delete(0, END)
+                master_entry.delete(0, END)
+                secret_text.delete(1.0, END)
+                messagebox.showinfo(title="Success", message="Your note has been encrypted and saved")
+
+        except Exception as e:
+            messagebox.showerror("Error", f"File error: {e}")
+
+def decrypt_notes():
+    encrypted_message = secret_text.get("1.0", END).strip()
+    master_key = master_entry.get().strip()
+
+    if not encrypted_message or not master_key:
+        messagebox.showwarning(title="Error!", message="Please enter encrypted file and master key.")
+    else:
+        try:
+            decrypted_message = decode(master_key, encrypted_message)
+            secret_text.delete("1.0", END)
+            secret_text.insert("1.0", decrypted_message)
+        except Exception:
+            messagebox.showerror(title="Error", message="PLease enter right encrypted file and master key.")
+
 
 window = Tk()
 window.title("TOP SECRET")
@@ -50,7 +97,7 @@ master_entry.pack(pady=(5, 5))
 save_button = Button(text="Save & Encrypt", command=save_and_encrypt)
 save_button.pack()
 
-dec_button = Button(text="Decrypt")
+dec_button = Button(text="Decrypt", command=decrypt_notes)
 dec_button.pack()
 
 
